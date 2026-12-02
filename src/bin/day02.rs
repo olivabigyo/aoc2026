@@ -18,4 +18,5 @@ fn main() {
             l + cm6 - lm6 + if lm6 < cm6 { 0 } else { 6 }
         })
     );
+    println!("part2: {}", input.trim().len() * 6 - 5);
 }
