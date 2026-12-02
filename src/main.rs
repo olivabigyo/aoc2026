@@ -11,7 +11,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let mut pairs: Vec<_> = count.iter().map(|(k, v)| (v, k)).collect();
     pairs.sort();
+    let part2 = pairs[0].1 * pairs[1].1 * pairs[2].1;
     pairs.reverse();
-    println!("{:?}", pairs[0].1 * pairs[1].1 * pairs[2].1);
+    let part1 = pairs[0].1 * pairs[1].1 * pairs[2].1;
+    println!("{} {}", part1, part2);
     Ok(())
 }
