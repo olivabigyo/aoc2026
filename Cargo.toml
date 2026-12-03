@@ -2,6 +2,6 @@
 name = "aoc2026"
 version = "0.1.0"
 edition = "2024"
-default-run = "day01"
+default-run = "day02"
 
 [dependencies]
