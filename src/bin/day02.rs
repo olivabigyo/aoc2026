@@ -1,7 +1,10 @@
 use std::fs;
 
 fn main() {
-    let input = fs::read_to_string("input/day02.txt").unwrap().trim().to_string();
+    let input = fs::read_to_string("input/day02.txt")
+        .unwrap()
+        .trim()
+        .to_string();
     println!(
         "part1: {}",
         input.chars().fold(0, |l, c| {
