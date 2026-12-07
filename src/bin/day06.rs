@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::default::Default;
 
-fn trim(connections: &mut Vec<Vec<usize>>) -> Option<usize> {
+fn trim(connections: &mut [Vec<usize>]) -> Option<usize> {
     let edge: Vec<_> = connections
         .iter()
         .enumerate()
@@ -25,7 +25,7 @@ fn trim(connections: &mut Vec<Vec<usize>>) -> Option<usize> {
     None
 }
 
-fn coord(connections: &Vec<Vec<usize>>, corner: usize, edge: usize) -> Vec<Option<(i32, i32)>> {
+fn coord(connections: &[Vec<usize>], corner: usize, edge: usize) -> Vec<Option<(i32, i32)>> {
     let other_edge = *connections[corner].iter().find(|&&y| y != edge).unwrap();
     let mut coords = vec![None; connections.len()];
     coords[corner] = Some((0, 0));
