@@ -1,8 +1,6 @@
-
-
 // returns the smallest i st. i * (i + 1) / 2 >= n
 fn inverse_binomial(n: i64) -> i64 {
-    let mut a = (2*n).isqrt() + 2;  // 2, just to be safe
+    let mut a = (2 * n).isqrt() + 2; // 2, just to be safe
     while n <= a * (a + 1) / 2 {
         a -= 1;
     }
@@ -38,7 +36,7 @@ fn main() {
 
     let bigstart = start as i64 + 100000000000000;
     let mut part2 = String::new();
-    for i in bigstart - 1 .. bigstart - 1 + length as i64 {
+    for i in bigstart - 1..bigstart - 1 + length as i64 {
         part2.push(char_at_pos(&initial_word, i));
     }
     println!("part2: {}", part2);
