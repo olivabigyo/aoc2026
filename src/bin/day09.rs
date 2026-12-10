@@ -1,7 +1,7 @@
 #[allow(unused)]
 fn print_board(board: &[Vec<u8>]) {
     for line in board {
-        println!("{}", str::from_utf8(&line).unwrap());
+        println!("{}", str::from_utf8(line).unwrap());
     }
 }
 
@@ -211,8 +211,8 @@ fn solve_part2(board: &mut Vec<Vec<u8>>, loop_len: usize) -> bool {
     else {
         return true;
     };
-    let options = options_at(&board, x, y);
-    if options.len() == 0 {
+    let options = options_at(board, x, y);
+    if options.is_empty() {
         return false;
     }
     'a: for &option in options {
@@ -229,7 +229,7 @@ fn solve_part2(board: &mut Vec<Vec<u8>>, loop_len: usize) -> bool {
                         continue;
                     }
                     let opt = options_at(&clone, j, i);
-                    if opt.len() == 0 {
+                    if opt.is_empty() {
                         continue 'a;
                     }
                     if opt.len() == 1 {
