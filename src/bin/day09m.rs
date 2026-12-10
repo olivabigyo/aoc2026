@@ -224,10 +224,10 @@ impl Board {
                         if self.cell(r, c) == 1 {
                             continue;
                         }
-                        if self.connection(r, c, dir) == 0 {
-                            if uf.find(n(r, c)) == uf.find(n(r + dr, c + dc)) {
-                                self.set_connection(r, c, dir, 0x10);
-                            }
+                        if self.connection(r, c, dir) == 0
+                            && uf.find(n(r, c)) == uf.find(n(r + dr, c + dc))
+                        {
+                            self.set_connection(r, c, dir, 0x10);
                         }
                     }
                 }
