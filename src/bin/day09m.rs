@@ -1,4 +1,39 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct UnionFind {
+    uf: Vec<usize>,
+}
+
+impl UnionFind {
+    fn new(n: usize) -> Self {
+        UnionFind {
+            uf: (0..n).collect(),
+        }
+    }
+
+    fn find(&mut self, elem: usize) -> usize {
+        let mut r = elem;
+        while self.uf[r] != r {
+            r = self.uf[r]
+        }
+        let mut i = elem;
+        while i != r {
+            let i1 = self.uf[i];
+            self.uf[i] = r;
+            i = i1;
+        }
+        r
+    }
+
+    fn union(&mut self, a: usize, b: usize) {
+        let a = self.find(a);
+        let b = self.find(b);
+        if a != b {
+            self.uf[a] = b;
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Board {
     rows: i32,
     cols: i32,
@@ -162,6 +197,49 @@ impl Board {
         }
         sum
     }
+
+    fn connect_all(&mut self) {
+        let mut uf = UnionFind::new((self.rows * self.cols) as usize);
+        let cols = self.cols;
+        let n = |r, c| (r * cols + c) as usize;
+
+        let mut conns = self.num_defined();
+        loop {
+            for r in 0..self.rows {
+                for c in 0..self.cols {
+                    if self.cell(r, c) == 1 {
+                        continue;
+                    }
+                    for (dr, dc, dir, _) in DIRS {
+                        if self.connection(r, c, dir) == 0x11 {
+                            uf.union(n(r, c), n(r + dr, c + dc));
+                        }
+                    }
+                }
+            }
+
+            for r in 0..self.rows {
+                for c in 0..self.cols {
+                    for (dr, dc, dir, _) in DIRS {
+                        if self.cell(r, c) == 1 {
+                            continue;
+                        }
+                        if self.connection(r, c, dir) == 0 {
+                            if uf.find(n(r, c)) == uf.find(n(r + dr, c + dc)) {
+                                self.set_connection(r, c, dir, 0x10);
+                            }
+                        }
+                    }
+                }
+            }
+            self.connect_all_forced();
+            let conns1 = self.num_defined();
+            if conns1 == conns {
+                break;
+            }
+            conns = conns1;
+        }
+    }
 }
 
 fn main() {
@@ -169,4 +247,7 @@ fn main() {
     let mut board = Board::parse(&input);
     board.connect_all_forced();
     println!("part1: {}", board.score());
+
+    board.connect_all();
+    println!("part2: {}", board.score());
 }
