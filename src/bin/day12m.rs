@@ -35,7 +35,7 @@ fn neighs(n: usize, r: usize, c: usize) -> Neigh {
     }
 }
 
-fn process_normal(grid: &[Vec<u8>]) -> ([i64; 6], u8) {
+fn process_mundane(grid: &[Vec<u8>]) -> ([i64; 6], u8) {
     let mut side_dists = [-2i64; 6];
     let n: usize = grid.len();
     assert!(n == grid[0].len());
@@ -79,33 +79,15 @@ fn process_normal(grid: &[Vec<u8>]) -> ([i64; 6], u8) {
 }
 
 #[derive(Debug)]
-struct Room {
-    name: char,
-    recurse: Vec<Vec<u8>>,
-    // order: w-n, w-e, w-s, n-e, n-s, e-s
-    // for bits in n_conn, bit 0 is w-n
-    n_conn: u8,
-    n_cost: [i64; 6],
-}
+struct Conn([i64; 6]);
 
-impl Room {
-    fn parse(name: char, rec: &[&str], norm: &[Vec<u8>], room_indices: &HashMap<char, u8>) -> Self {
-        let (n_cost, n_conn) = process_normal(norm);
-        let recurse = rec
-            .iter()
-            .map(|r| r.chars().map(|c| room_indices[&c]).collect())
-            .collect();
-        Room {
-            name,
-            recurse,
-            n_conn,
-            n_cost,
-        }
+impl Conn {
+    fn bits(&self) -> u8 {
+        self.0.iter().rev().fold(0, |v, &d| v * 2 + (d >= 0) as u8)
     }
 
-    // Represents connectivity of the normal mode
     fn char(&self) -> char {
-        match self.n_conn {
+        match self.bits() {
             0 => ' ',
             1 => '┛',
             2 => '━',
@@ -117,8 +99,6 @@ impl Room {
             21 => '┫',
             38 => '┳',
             56 => '┣',
-            // The next two don't appear in real input, but do appear in test input.
-            // Can't represent them properly with standard box-drawing characters.
             33 => '╃', // n-w + s-e
             12 => '╄', // n-e + s-w
             63 => '╋',
@@ -127,33 +107,52 @@ impl Room {
     }
 }
 
+const CONN0: [Conn; 2] = [Conn([-1, -1, -1, -1, -1, -1]), Conn([1, 1, 1, 1, 1, 1])];
+
+#[derive(Debug)]
+struct Room {
+    name: char,
+    recu: Vec<Vec<u8>>,
+    mund: Vec<Vec<u8>>,
+}
+
+impl Room {
+    fn parse(name: char, recu: &[&str], mund: Vec<Vec<u8>>, indices: &HashMap<char, u8>) -> Self {
+        let recu = recu
+            .iter()
+            .map(|r| r.chars().map(|c| indices[&c]).collect())
+            .collect();
+        Room { name, recu, mund }
+    }
+}
+
 #[derive(Debug)]
 struct Workshop {
     rooms: Vec<Room>,
+    main: usize,
 }
 
 type RawRoom<'a> = (char, Vec<&'a str>, Vec<Vec<u8>>);
 
 impl Workshop {
-    fn parse(room_indices: &HashMap<char, u8>, raw_rooms: &[RawRoom]) -> Self {
+    fn parse(room_indices: &HashMap<char, u8>, raw_rooms: Vec<RawRoom>) -> Self {
         let rooms = raw_rooms
-            .iter()
-            .map(|(name, rec, norm)| Room::parse(*name, rec, norm, room_indices))
+            .into_iter()
+            .map(|(name, rec, mund)| Room::parse(name, &rec, mund, room_indices))
             .collect();
-        Workshop { rooms }
+        let main = room_indices[&'T'] as usize;
+        Workshop { rooms, main }
     }
 
-    fn print_room(&self, i: usize) {
+    fn print_room(&self, i: usize, conn_map: &[Conn]) {
         let room = &self.rooms[i];
-        println!(
-            "Room {} '{}': {:06b} {:?}",
-            i, room.name, room.n_conn, room.n_cost
-        );
-        for row in room.recurse.iter() {
+
+        println!("Room {} '{}'", i, room.name);
+        for row in room.mund.iter() {
             println!(
                 "{}",
                 row.iter()
-                    .map(|&r| self.rooms[r as usize].char())
+                    .map(|&r| conn_map[r as usize].char())
                     .collect::<String>()
             );
         }
@@ -162,7 +161,7 @@ impl Workshop {
 }
 
 fn main() {
-    let input = std::fs::read_to_string("input/day12.txt").unwrap();
+    let input = std::fs::read_to_string("input/day12m.txt").unwrap();
     let mut lines = input.lines();
 
     let mut room_indices = HashMap::new();
@@ -172,19 +171,19 @@ fn main() {
         let name = header.chars().nth(6).unwrap();
         lines.next();
         let recurse: Vec<_> = lines.by_ref().take_while(|l| !l.is_empty()).collect();
-        let normal: Vec<Vec<u8>> = lines
+        let mundane: Vec<Vec<u8>> = lines
             .by_ref()
             .take_while(|l| !l.is_empty())
-            .map(|r| r.bytes().collect())
+            .map(|r| r.bytes().map(|c| (c == b'.') as u8).collect())
             .collect();
         room_indices.insert(name, room_n);
-        raw_rooms.push((name, recurse, normal));
+        raw_rooms.push((name, recurse, mundane));
         lines.next();
         room_n += 1;
     }
 
-    let ws = Workshop::parse(&room_indices, &raw_rooms);
+    let ws = Workshop::parse(&room_indices, raw_rooms);
     for i in 0..ws.rooms.len() {
-        ws.print_room(i);
+        ws.print_room(i, &CONN0);
     }
 }
