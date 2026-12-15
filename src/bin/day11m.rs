@@ -1,34 +1,14 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum IntEx {
-    NInf,
-    Reg(i64),
-    PInf,
-}
-use IntEx::*;
-
-// Composition of multiple instruction restricted to maximally applicable interval.
-// The bounds (out_lo, out_hi) are on the _output_ and are inclusive.
+// Inclusive interval of ints
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Subr {
-    arg: i64,
-    flip: bool,
-    out_lo: IntEx,
-    out_hi: IntEx,
-}
+struct Inter(i64, i64);
 
-impl Subr {
-    fn base() -> Self {
-        Subr {
-            arg: 0,
-            flip: false,
-            out_lo: NInf,
-            out_hi: PInf,
-        }
+impl Inter {
+    fn big(b: i64) -> Self {
+        Inter(-b, b)
     }
 
-    #[allow(unused)]
-    fn outputs(&self, val: i64) -> bool {
-        self.out_lo <= Reg(val) && Reg(val) <= self.out_hi
+    fn contains(&self, val: i64) -> bool {
+        self.0 <= val && val <= self.1
     }
 }
 
@@ -86,77 +66,50 @@ impl Instr {
         }
     }
 
-    // Ignores cond!
-    fn evalex(&self, val: IntEx) -> IntEx {
-        match (self.flip, val) {
-            (false, NInf) => NInf,
-            (false, Reg(v)) => Reg(v + self.arg),
-            (false, PInf) => PInf,
-            (true, NInf) => PInf,
-            (true, Reg(v)) => Reg(self.arg - v),
-            (true, PInf) => NInf,
-        }
-    }
-
-    // Ignores cond!
-    fn eval_b(&self, subr: Subr) -> Subr {
-        let (out_lo, out_hi) = match self.flip {
-            false => (self.evalex(subr.out_lo), self.evalex(subr.out_hi)),
-            true => (self.evalex(subr.out_hi), self.evalex(subr.out_lo)),
-        };
-        Subr {
-            out_lo,
-            out_hi,
-            ..subr
-        }
-    }
-
-    fn append_to(&self, subr: Subr) -> Vec<Subr> {
+    fn evali(&self, Inter(lo, hi): Inter) -> Vec<Inter> {
         let mut res = Vec::new();
-        let narg = self.eval(subr.arg);
-        let nflip = subr.flip ^ self.flip;
+        let mut add = |l, h| {
+            if l < h {
+                res.push(Inter(l, h))
+            } else {
+                res.push(Inter(h, l))
+            }
+        };
         match self.cond {
-            NoCond => res.push(Subr {
-                arg: narg,
-                flip: nflip,
-                ..self.eval_b(subr)
-            }),
+            NoCond => add(self.eval(lo), self.eval(hi)),
             Lt(b) => {
-                if subr.out_lo < Reg(b) {
-                    res.push(Subr {
-                        arg: narg,
-                        flip: nflip,
-                        ..self.eval_b(Subr {
-                            out_hi: subr.out_hi.min(Reg(b - 1)),
-                            ..subr
-                        })
-                    });
+                if lo < b {
+                    add(self.eval(lo), self.eval(hi.min(b - 1)));
                 }
-                if Reg(b) <= subr.out_hi {
-                    res.push(Subr {
-                        out_lo: subr.out_lo.max(Reg(b)),
-                        ..subr
-                    });
+                if b <= hi {
+                    add(lo.max(b), hi);
                 }
             }
             Gt(b) => {
-                if subr.out_hi > Reg(b) {
-                    res.push(Subr {
-                        arg: narg,
-                        flip: nflip,
-                        ..self.eval_b(Subr {
-                            out_lo: subr.out_lo.max(Reg(b + 1)),
-                            ..subr
-                        })
-                    });
+                if hi > b {
+                    add(self.eval(lo.max(b + 1)), self.eval(hi));
                 }
-                if Reg(b) >= subr.out_lo {
-                    res.push(Subr {
-                        out_hi: subr.out_hi.min(Reg(b)),
-                        ..subr
-                    });
+                if b >= lo {
+                    add(lo, hi.min(b));
                 }
             }
+        }
+        res
+    }
+
+    fn preimage(&self, val: i64) -> Vec<i64> {
+        let mut res = Vec::new();
+        let rval = if self.flip {
+            self.arg - val
+        } else {
+            val - self.arg
+        };
+
+        if self.cond.satisfy(rval) {
+            res.push(rval);
+        }
+        if !self.cond.satisfy(val) {
+            res.push(val);
         }
         res
     }
@@ -169,15 +122,31 @@ fn main() {
     let part1 = instructions.iter().fold(2026, |acc, inst| inst.eval(acc));
     println!("Part1: {}", part1);
 
-    let subrs = instructions
+    let big: i64 = instructions.iter().map(|inst| inst.arg.abs()).sum();
+    let big = 3 * (big + 10000);
+
+    // let subrs = instructions
+    //     .iter()
+    //     .fold(Vec::from([Inter::big(big)]), |subrs, inst| {
+    //         dbg!(subrs.len());
+    //         subrs
+    //             .into_iter()
+    //             .flat_map(|subr| inst.evali(subr).into_iter())
+    //             .collect()
+    //     });
+    // let part2: i64 = subrs.iter().map(|subr| subr.contains(2026) as i64).sum();
+
+    let mut preimage = instructions
         .iter()
-        .fold(Vec::from([Subr::base()]), |subrs, inst| {
-            dbg!(subrs.len());
-            subrs
-                .into_iter()
-                .flat_map(|subr| inst.append_to(subr).into_iter())
+        .rev()
+        .fold(Vec::from([2026]), |vs, inst| {
+            dbg!(vs.len());
+            vs.into_iter()
+                .flat_map(|v| inst.preimage(v).into_iter())
                 .collect()
         });
-    let part2: i64 = subrs.iter().map(|subr| subr.outputs(2026) as i64).sum();
+    preimage.sort();
+    preimage.dedup();
+    let part2 = preimage.len();
     println!("{:?}", part2);
 }
