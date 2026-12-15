@@ -1,3 +1,5 @@
+use std::convert::identity;
+
 // Inclusive interval of ints
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Inter(i64, i64);
@@ -7,8 +9,17 @@ impl Inter {
         Inter(-b, b)
     }
 
+    #[allow(unused)]
     fn contains(&self, val: i64) -> bool {
         self.0 <= val && val <= self.1
+    }
+
+    // Counts the number of elements in vals contained in the interval
+    // vals must be sorted and deduped
+    fn count(&self, vals: &Vec<i64>) -> usize {
+        let lo = vals.binary_search(&self.0).map_or_else(identity, identity);
+        let hi = vals.binary_search(&self.1).map_or_else(identity, |p| p + 1);
+        hi - lo
     }
 }
 
@@ -122,31 +133,34 @@ fn main() {
     let part1 = instructions.iter().fold(2026, |acc, inst| inst.eval(acc));
     println!("Part1: {}", part1);
 
+    let half = instructions.len() / 2;
+    let half = if half > 4 { half - 4 } else { half };
+
     let big: i64 = instructions.iter().map(|inst| inst.arg.abs()).sum();
     let big = 3 * (big + 10000);
 
-    // let subrs = instructions
-    //     .iter()
-    //     .fold(Vec::from([Inter::big(big)]), |subrs, inst| {
-    //         dbg!(subrs.len());
-    //         subrs
-    //             .into_iter()
-    //             .flat_map(|subr| inst.evali(subr).into_iter())
-    //             .collect()
-    //     });
-    // let part2: i64 = subrs.iter().map(|subr| subr.contains(2026) as i64).sum();
+    let forward = instructions[..half]
+        .iter()
+        .fold(Vec::from([Inter::big(big)]), |inters, inst| {
+            inters
+                .into_iter()
+                .flat_map(|inter| inst.evali(inter).into_iter())
+                .collect()
+        });
+    dbg!(forward.len());
 
-    let mut preimage = instructions
+    let mut backward = instructions[half..]
         .iter()
         .rev()
         .fold(Vec::from([2026]), |vs, inst| {
-            dbg!(vs.len());
             vs.into_iter()
                 .flat_map(|v| inst.preimage(v).into_iter())
                 .collect()
         });
-    preimage.sort();
-    preimage.dedup();
-    let part2 = preimage.len();
-    println!("{:?}", part2);
+    backward.sort();
+    backward.dedup();
+    dbg!(backward.len());
+
+    let part2: usize = forward.iter().map(|inter| inter.count(&backward)).sum();
+    println!("Part2: {}", part2);
 }
